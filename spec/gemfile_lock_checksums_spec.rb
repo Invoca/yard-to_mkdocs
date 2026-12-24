@@ -15,12 +15,10 @@ RSpec.describe "Gemfile.lock integrity" do
     block.find { |line| line.start_with?("  #{name}: ") }&.delete_prefix("  #{name}: ")
   end
 
-  # Bundler writes ref: only when the Gemfile names one, and branch: or tag: when the gem follows a moving ref.
+  # Bundler writes ref: only when the Gemfile names one, and checks it out ahead of any branch: or tag:.
   def pinned_to_full_commit?(block)
     revision = setting(block, "revision")
-    ref = setting(block, "ref")
-    setting(block, "branch").nil? && setting(block, "tag").nil? &&
-      revision&.match?(/\A\h{40}\z/) && (ref.nil? || ref == revision)
+    revision&.match?(/\A\h{40}\z/) && setting(block, "ref") == revision
   end
 
   # "    name (version)" lines directly under specs:, without their dependency lines.
