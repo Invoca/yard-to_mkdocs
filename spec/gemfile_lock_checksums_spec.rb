@@ -15,6 +15,14 @@ RSpec.describe "Gemfile.lock integrity" do
     block.find { |line| line.start_with?("  #{name}: ") }&.delete_prefix("  #{name}: ")
   end
 
+  # Bundler writes ref: only when the Gemfile names one, and branch: or tag: when the gem follows a moving ref.
+  def pinned_to_full_commit?(block)
+    revision = setting(block, "revision")
+    ref = setting(block, "ref")
+    setting(block, "branch").nil? && setting(block, "tag").nil? &&
+      revision&.match?(/\A\h{40}\z/) && (ref.nil? || ref == revision)
+  end
+
   # "    name (version)" lines directly under specs:, without their dependency lines.
   def gem_server_specs
     sections("GEM").flat_map do |block|
@@ -34,10 +42,6 @@ RSpec.describe "Gemfile.lock integrity" do
 
   # There are no git gems today; this keeps any future one pinned to the full commit it is locked to.
   it "pins every git gem to the full commit it is locked to, not a branch, tag or short SHA" do
-    git_sources = sections("GIT").to_h do |block|
-      [setting(block, "remote"), [setting(block, "ref"), setting(block, "revision")]]
-    end
-
-    expect(git_sources.reject { |_remote, (ref, revision)| ref == revision && ref&.match?(/\A\h{40}\z/) }).to be_empty
+    expect(sections("GIT").reject { |block| pinned_to_full_commit?(block) }).to be_empty
   end
 end
